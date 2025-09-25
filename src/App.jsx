@@ -112,6 +112,7 @@ export default function App() {
   const [decryptionKey, setDecryptionKey] = useState('');
   const [phiModalOpen, setPhiModalOpen] = useState(false);
   const [phiInfoHtml, setPhiInfoHtml] = useState('');
+  const [showEncryptionActions, setShowEncryptionActions] = useState(false);
 
   useEffect(() => {
     // update step indicator via DOM classes (simple approach)
@@ -170,6 +171,7 @@ export default function App() {
       );
       setEncryptionResultHtml(''); // clear previous
       setDecryptionResultHtml('');
+      setShowEncryptionActions(false);
       setCurrentStep(2);
       setTimeout(() => {
         // show keys card by storing keys info in state
@@ -211,6 +213,7 @@ export default function App() {
     }
     try {
       setEncryptionResultHtml(<div className="info-box"><div className="loading"></div> Encrypting message...</div>);
+      setShowEncryptionActions(false);
       setTimeout(() => {
         const { P1, P2, a, b_base } = globalKeys;
         const yDigits = chooseYDigits(P1, P2);
@@ -249,13 +252,10 @@ export default function App() {
                 <strong>Y Digit Length Used:</strong> {yDigits}
               </div>
             </div>
-            <div style={{marginTop:10}}>
-              <button className="btn" onClick={proceedToDecryption}>Proceed to Decryption</button>
-              <button className="btn" onClick={autoFillDecryption}>Auto-fill Decryption Fields</button>
-            </div>
           </div>
         );
         setEncryptionResultHtml(resultHtml);
+        setShowEncryptionActions(true);
       }, 400);
     } catch (err) {
       setEncryptionResultHtml(<div className="error">Encryption error: {err.message}</div>);
@@ -267,11 +267,14 @@ export default function App() {
   };
 
   const autoFillDecryption = () => {
-    if (encryptionData.cipherNums && encryptionData.yValues) {
+    if (encryptionData.cipherNums && encryptionData.yValues && globalKeys.a_inv) {
       setCipherInput(encryptionData.cipherNums.join(', '));
       setYValuesInput(encryptionData.yValues.join(', '));
-      setDecryptionKey(globalKeys.a_inv);
+      setDecryptionKey(globalKeys.a_inv.toString());
       setCurrentStep(4);
+    } else {
+      // Show error if data is not available
+      setDecryptionResultHtml(<div className="error">Auto-fill failed: Encryption data or keys not available. Please encrypt a message first.</div>);
     }
   };
 
@@ -331,6 +334,7 @@ export default function App() {
   const resetInterface = () => {
     setP1(''); setP2(''); setMessage(''); setCipherInput(''); setYValuesInput(''); setDecryptionKey('');
     setKeyResult(null); setEncryptionResultHtml(''); setDecryptionResultHtml(''); setGlobalKeys({}); setEncryptionData({}); setCurrentStep(1);
+    setShowEncryptionActions(false);
     const el = document.getElementById('keysInfo'); if (el) el.innerHTML = 'Keys will be displayed here';
   };
 
@@ -405,6 +409,12 @@ export default function App() {
         </div>
         <button className="btn" onClick={encryptMessage}>Encrypt Message</button>
         <div id="encryptionResult" style={{marginTop:10}}>{encryptionResultHtml}</div>
+        {showEncryptionActions && (
+          <div style={{marginTop:10}}>
+            <button className="btn" onClick={proceedToDecryption}>Proceed to Decryption</button>
+            <button className="btn" onClick={autoFillDecryption}>Auto-fill Decryption Fields</button>
+          </div>
+        )}
       </div>
 
       <div className="card" id="decryptionCard" style={{display: currentStep>=4 ? 'block' : 'none'}}>
